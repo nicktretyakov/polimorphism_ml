@@ -1,0 +1,55 @@
+
+# dependencies
+/front/node_modules
+/front/.pnp
+/front.pnp.js
+/front.yarn/install-state.gz
+
+# testing
+/front/coverage
+
+# next.js
+/front/.next/
+/front/out/
+
+# production
+/front/build
+/front/dist
+
+# misc
+/front/.DS_Store
+/front/*.pem
+
+# debug
+/front/npm-debug.log*
+/front/yarn-debug.log*
+/front/yarn-error.log*
+/front/pnpm-debug.log*
+
+# local env files
+.env*.local
+.env
+.env.development
+.env.test
+.env.production
+
+# vercel
+/front.vercel
+
+# typescript
+/front/*.tsbuildinfo
+/front/next-env.d.ts
+
+# IDE specific files
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Rust specific (in case you have Rust files in the same repo)
+/target/
+**/*.rs.bk
+Cargo.lock
+
+# OS specific
+Thumbs.db
