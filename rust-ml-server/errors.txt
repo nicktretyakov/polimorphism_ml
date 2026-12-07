@@ -1,0 +1,15 @@
+warning: fields `beta1` and `beta2` are never read
+  --> src/ml.rs:88:5
+   |
+87 | pub struct AdamOptimizer {
+   |            ------------- fields in this struct
+88 |     beta1: f64,
+   |     ^^^^^
+89 |     beta2: f64,
+   |     ^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `rust-ml-server` (bin "rust-ml-server") generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.07s
+     Running `target/debug/rust-ml-server`

@@ -1,0 +1,17 @@
+rust-ml-server (rustc 1.100.1 (20ddd0171 2026-11-25)) слушает http://0.0.0.0:3000 — ML-движок живой
+panic перехвачен (возвращён как JSON): panicked at src/ml.rs:82:51:
+index out of bounds: the len is 2 but the index is 2
+panic перехвачен (возвращён как JSON): panicked at src/ml.rs:108:42:
+index out of bounds: the len is 2 but the index is 2
+panic перехвачен (возвращён как JSON): panicked at src/ml.rs:82:51:
+index out of bounds: the len is 2 but the index is 2
+panic перехвачен (возвращён как JSON): panicked at src/ml.rs:108:42:
+index out of bounds: the len is 2 but the index is 2
+panic перехвачен (возвращён как JSON): panicked at src/ml.rs:82:51:
+index out of bounds: the len is 2 but the index is 2
+panic перехвачен (возвращён как JSON): panicked at src/ml.rs:108:42:
+index out of bounds: the len is 2 but the index is 2
+panic перехвачен (возвращён как JSON): panicked at src/ml.rs:82:51:
+index out of bounds: the len is 2 but the index is 2
+panic перехвачен (возвращён как JSON): panicked at src/ml.rs:108:42:
+index out of bounds: the len is 2 but the index is 2

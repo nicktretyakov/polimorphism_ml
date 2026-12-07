@@ -1,0 +1,120 @@
+    Updating crates.io index
+     Locking 60 packages to highest compatible versions
+      Adding matchit v0.8.4 (available: v0.8.6)
+      Adding ndarray v0.16.1 (available: v0.17.2)
+ Downloading crates ...
+  Downloaded atomic-waker v1.1.2
+  Downloaded form_urlencoded v1.2.3
+  Downloaded futures-core v0.3.34
+  Downloaded serde_urlencoded v0.7.1
+  Downloaded axum-core v0.5.6
+  Downloaded percent-encoding v2.3.2
+  Downloaded itoa v1.0.19
+  Downloaded http-body v1.1.0
+  Downloaded httpdate v1.0.3
+  Downloaded tower-layer v0.3.3
+  Downloaded tower-service v0.3.3
+  Downloaded tokio-macros v2.7.2
+  Downloaded futures-task v0.3.34
+  Downloaded sync_wrapper v1.0.3
+  Downloaded mime v0.3.18
+  Downloaded http-body-util v0.1.5
+  Downloaded serde_path_to_error v0.1.20
+  Downloaded slab v0.4.12
+  Downloaded quote v1.0.47
+  Downloaded zmij v1.0.23
+  Downloaded smallvec v1.16.6
+  Downloaded unicode-ident v1.0.27
+  Downloaded proc-macro2 v1.0.107
+  Downloaded matchit v0.8.4
+  Downloaded once_cell v1.21.4
+  Downloaded pin-project-lite v0.2.19
+  Downloaded ryu v1.0.23
+  Downloaded tracing-core v0.1.36
+  Downloaded httparse v1.10.1
+  Downloaded serde_derive v1.0.229
+  Downloaded serde_core v1.0.229
+  Downloaded log v0.4.35
+  Downloaded bytes v1.12.2
+  Downloaded socket2 v0.6.5
+  Downloaded serde v1.0.229
+  Downloaded memchr v2.8.4
+  Downloaded mio v1.2.5
+  Downloaded tower v0.5.3
+  Downloaded http v1.6.0
+  Downloaded hyper-util v0.1.21
+  Downloaded axum v0.8.9
+  Downloaded hyper v1.13.0
+  Downloaded serde_json v1.0.157
+  Downloaded futures-util v0.3.34
+  Downloaded syn v3.0.10
+  Downloaded tracing v0.1.44
+  Downloaded libc v0.2.191
+  Downloaded tokio v1.54.1
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling itoa v1.0.19
+   Compiling autocfg v1.5.1
+   Compiling pin-project-lite v0.2.19
+   Compiling libc v0.2.191
+   Compiling syn v3.0.10
+   Compiling bytes v1.12.2
+   Compiling serde_core v1.0.229
+   Compiling futures-core v0.3.34
+   Compiling http v1.6.0
+   Compiling tokio-macros v2.7.2
+   Compiling http-body v1.1.0
+   Compiling socket2 v0.6.5
+   Compiling mio v1.2.5
+   Compiling num-traits v0.2.19
+   Compiling once_cell v1.21.4
+   Compiling httparse v1.10.1
+   Compiling tracing-core v0.1.36
+   Compiling tokio v1.54.1
+   Compiling tower-service v0.3.3
+   Compiling serde v1.0.229
+   Compiling zmij v1.0.23
+   Compiling log v0.4.35
+   Compiling tracing v0.1.44
+   Compiling serde_derive v1.0.229
+   Compiling matrixmultiply v0.3.11
+   Compiling percent-encoding v2.3.2
+   Compiling slab v0.4.12
+   Compiling smallvec v1.16.6
+   Compiling serde_json v1.0.157
+   Compiling sync_wrapper v1.0.3
+   Compiling httpdate v1.0.3
+   Compiling futures-task v0.3.34
+   Compiling atomic-waker v1.1.2
+   Compiling tower-layer v0.3.3
+   Compiling hyper v1.13.0
+   Compiling futures-util v0.3.34
+   Compiling form_urlencoded v1.2.3
+   Compiling http-body-util v0.1.5
+   Compiling mime v0.3.18
+   Compiling ryu v1.0.23
+   Compiling memchr v2.8.4
+   Compiling rawpointer v0.2.1
+   Compiling serde_urlencoded v0.7.1
+   Compiling tower v0.5.3
+   Compiling axum-core v0.5.6
+   Compiling hyper-util v0.1.21
+   Compiling num-complex v0.4.6
+   Compiling num-integer v0.1.47
+   Compiling serde_path_to_error v0.1.20
+   Compiling rust-ml-server v1.0.0 (/home/z/my-project/rust-ml-server)
+   Compiling matchit v0.8.4
+   Compiling ndarray v0.16.1
+   Compiling axum v0.8.9
+error[E0119]: conflicting implementations of trait `Train` for type `&_`
+   --> src/ml.rs:625:1
+    |
+312 | impl<T: Train + ?Sized> Train for &T {
+    | ------------------------------------ first implementation here
+...
+625 | impl<T: Train + ?Sized> Train for &T {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ conflicting implementation for `&_`
+
+For more information about this error, try `rustc --explain E0119`.
+error: could not compile `rust-ml-server` (bin "rust-ml-server") due to 1 previous error

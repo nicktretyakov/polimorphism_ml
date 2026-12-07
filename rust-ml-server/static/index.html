@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rust ML Demo — живой сетевой мост</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bg: #0e1014;
+    --panel: #161a22;
+    --panel2: #1c212c;
+    --border: #2a3040;
+    --text: #e7eaf0;
+    --muted: #98a2b3;
+    --accent: #f97316;
+    --accent-soft: rgba(249, 115, 22, 0.12);
+    --blue: #60a5fa;
+    --green: #34d399;
+    --red: #f87171;
+    --radius: 14px;
+  }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    line-height: 1.55;
+  }
+  .mono, pre, code {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, "JetBrains Mono", Menlo, monospace;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: clamp(14px, 3vw, 36px); }
+
+  header.hero {
+    border-bottom: 1px solid var(--border);
+    background:
+      radial-gradient(900px 260px at 15% -40%, rgba(249,115,22,.16), transparent 60%),
+      radial-gradient(700px 240px at 90% -30%, rgba(96,165,250,.12), transparent 60%);
+  }
+  header.hero h1 { margin: 6px 0 8px; font-size: clamp(1.45rem, 4.5vw, 2.3rem); line-height: 1.2; }
+  header.hero h1 .accent { color: var(--accent); }
+  .lead { color: var(--muted); margin: 0 0 14px; max-width: 64ch; font-size: clamp(.9rem, 2vw, .98rem); }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: clamp(14px, 2.5vw, 22px); }
+  .badge {
+    border: 1px solid var(--border); border-radius: 999px;
+    padding: 3px 12px; font-size: .74rem; color: var(--muted);
+    background: var(--panel);
+  }
+  .badge b { color: var(--accent); font-weight: 600; }
+  .badge.bridge { border-color: var(--border); }
+  .badge.bridge.online { border-color: rgba(52,211,153,.6); }
+  .badge.bridge.online b { color: var(--green); }
+  .badge.bridge.offline { border-color: rgba(248,113,113,.6); }
+  .badge.bridge.offline b { color: var(--red); }
+
+  section { margin: clamp(18px, 3.5vw, 30px) 0; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: clamp(14px, 2.5vw, 22px);
+    min-width: 0;
+  }
+  .panel h2 { margin: 0 0 4px; font-size: clamp(1.05rem, 2.6vw, 1.28rem); }
+  .panel h2 .tag { color: var(--accent); font-weight: 600; }
+  .sub { color: var(--muted); font-size: .84rem; margin: 0 0 14px; }
+  .grid {
+    display: grid; gap: 16px; align-items: start;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  }
+
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; min-width: 0; }
+  .field label { font-size: .78rem; color: var(--muted); }
+  input, select {
+    background: var(--panel2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 9px; padding: 8px 10px;
+    font: inherit; font-size: .9rem; width: 100%; min-width: 0;
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .hint { color: var(--muted); font-size: .74rem; margin: 6px 0 0; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .btn {
+    appearance: none; cursor: pointer; border-radius: 9px;
+    border: 1px solid transparent; padding: 9px 14px;
+    font: inherit; font-size: .88rem; font-weight: 600;
+    background: var(--accent); color: #14100c;
+    flex: 1 1 auto; min-width: 130px;
+    transition: transform .05s ease, filter .15s ease;
+  }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .55; cursor: wait; }
+  .btn.ghost { background: transparent; color: var(--text); border-color: var(--border); }
+  .btn.ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.blue { background: var(--blue); color: #0b1220; }
+
+  .table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+  table.dataset { border-collapse: collapse; width: 100%; min-width: 500px; }
+  .dataset th, .dataset td {
+    padding: 5px 6px; border-bottom: 1px solid var(--border);
+    text-align: center; font-size: .78rem; color: var(--muted);
+    white-space: nowrap;
+  }
+  .dataset tr:last-child td { border-bottom: none; }
+  .dataset input {
+    width: 50px; padding: 5px 4px; text-align: center;
+    font-family: ui-monospace, Consolas, monospace; font-size: .82rem;
+  }
+  .dataset td.lbl { background: var(--accent-soft); }
+
+  pre#log {
+    margin: 0; background: #0a0c10; border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px;
+    max-height: 480px; overflow: auto;
+    font-size: clamp(.74rem, 1.7vw, .84rem); line-height: 1.5;
+    white-space: pre-wrap; word-break: break-word;
+    color: #cdd6e4;
+  }
+  pre#log .warn { color: var(--red); }
+
+  .cards {
+    display: grid; gap: 12px; margin-top: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  }
+  .card { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+  .card .k { color: var(--muted); font-size: .74rem; }
+  .card .t { font-weight: 600; font-size: .9rem; margin: 2px 0; }
+  .card .v { color: var(--green); font-size: .84rem; word-break: break-all; }
+
+  .diagram { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+  .drow { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .dbox {
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--panel2); padding: 10px 14px;
+    text-align: center; font-size: .82rem; min-width: 150px; flex: 0 1 auto;
+  }
+  .dbox span { color: var(--muted); font-size: .74rem; display: block; margin-top: 2px; }
+  .dbox.trait { border-color: rgba(96,165,250,.55); }
+  .dbox.model { border-color: rgba(249,115,22,.65); background: var(--accent-soft); max-width: 100%; }
+  .dbox.impl { border-color: rgba(52,211,153,.5); }
+  .dbox.extra { color: var(--muted); border-style: dashed; }
+  .darrow { text-align: center; color: var(--muted); font-size: .76rem; }
+
+  .kinds { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+  .kind { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+  .kind summary {
+    cursor: pointer; padding: 12px 16px; font-weight: 600; font-size: .92rem;
+    list-style: none; display: flex; gap: 10px; align-items: baseline;
+  }
+  .kind summary::-webkit-details-marker { display: none; }
+  .kind summary .num { color: var(--accent); font-family: ui-monospace, Consolas, monospace; }
+  .kind summary:hover { color: var(--accent); }
+  .kind .body { padding: 0 16px 14px; color: var(--muted); font-size: .84rem; }
+  .kind .body p { margin: 0 0 10px; }
+  pre.snippet {
+    margin: 0; background: #0a0c10; border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px; overflow-x: auto;
+    font-size: .74rem; line-height: 1.5; color: #cdd6e4;
+  }
+  .kind .ref { font-size: .72rem; color: var(--muted); margin-top: 8px; display: block; }
+  .kind .ref b { color: var(--accent); font-weight: 600; }
+
+  footer {
+    border-top: 1px solid var(--border); color: var(--muted);
+    padding: 18px clamp(14px, 3vw, 36px); text-align: center; font-size: .8rem;
+  }
+
+  @media (max-width: 640px) {
+    .row2, .row3 { grid-template-columns: 1fr; }
+    .btn { min-width: 100%; }
+    .drow { flex-direction: column; align-items: stretch; }
+    .dbox { min-width: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1><span class="accent">Rust ML Demo</span> — живой сетевой мост</h1>
+    <p class="lead">
+      Страница — фронтенд настоящего Rust-сервера (<span class="mono">axum</span> + <span class="mono">tokio</span>,
+      ML-движок портирован из <span class="mono">rust-ml-demo/src/main.rs</span>). Все вычисления выполняет
+      живой бинарник: страница отправляет <span class="mono">fetch</span>-запросы к REST API на том же origin,
+      сервер возвращает дословные строки <span class="mono">println!</span> и результаты как JSON.
+    </p>
+    <div class="badges">
+      <span class="badge bridge" id="bridge"><b id="bridgeState">проверка моста…</b></span>
+      <span class="badge">REST API: <b>7 эндпоинтов</b> · fetch, относительные URL</span>
+      <span class="badge">бинарник: <b>rust-ml-server</b> (axum 0.8 · ndarray 0.16)</span>
+      <span class="badge">API и фронтенд: <b>один origin, порт 3000</b></span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ================= ПАНЕЛЬ УПРАВЛЕНИЯ ================= -->
+  <section>
+    <div class="grid">
+
+      <!-- Датасет -->
+      <div class="panel" style="grid-column: 1 / -1;">
+        <h2><span class="tag">SimpleDataset</span> · редактор данных</h2>
+        <p class="sub">Матрица признаков <span class="mono">Vec&lt;Vec&lt;f64&gt;&gt;</span> и метки <span class="mono">&amp;[f64]</span> — уходят в тело каждого запроса. По умолчанию — датасет из <span class="mono">main()</span>.</p>
+        <div class="table-scroll">
+          <table class="dataset" id="datasetTable" aria-label="Редактор датасета"></table>
+        </div>
+        <div class="actions">
+          <button class="btn ghost" id="btnAddRow" type="button">+ строка</button>
+          <button class="btn ghost" id="btnDelRow" type="button">− строка</button>
+          <button class="btn ghost" id="btnAddCol" type="button">+ столбец</button>
+          <button class="btn ghost" id="btnDelCol" type="button">− столбец</button>
+          <button class="btn ghost" id="btnReset" type="button">Сбросить к датасету бэкенда</button>
+        </div>
+      </div>
+
+      <!-- Конфигурация модели -->
+      <div class="panel">
+        <h2><span class="tag">create_model()</span> · конфигурация модели</h2>
+        <p class="sub">Параметры <span class="mono">ModelType</span> → фабрика в бинарнике соберёт модель и вернёт <span class="mono">Box&lt;dyn Model&gt;</span>.</p>
+        <div class="field">
+          <label for="modelType">Тип модели (ModelType)</label>
+          <select id="modelType">
+            <option value="DecisionTree">DecisionTree</option>
+            <option value="NeuralNetwork">NeuralNetwork</option>
+            <option value="RandomForest">RandomForest</option>
+          </select>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="maxDepth">max_depth</label>
+            <input id="maxDepth" type="number" min="0" step="1" value="3">
+          </div>
+          <div class="field">
+            <label for="minSplit">min_samples_split</label>
+            <input id="minSplit" type="number" min="1" step="1" value="2">
+          </div>
+        </div>
+        <div id="nnBlock" hidden>
+          <div class="row3">
+            <div class="field">
+              <label for="nnInput">input_size</label>
+              <input id="nnInput" type="number" min="1" step="1" value="3">
+            </div>
+            <div class="field">
+              <label for="nnHidden">hidden_size</label>
+              <input id="nnHidden" type="number" min="1" step="1" value="4">
+            </div>
+            <div class="field">
+              <label for="nnOutput">output_size</label>
+              <input id="nnOutput" type="number" min="1" step="1" value="1">
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="nnLr">learning_rate</label>
+              <input id="nnLr" type="number" min="0" step="0.001" value="0.01">
+            </div>
+            <div class="field">
+              <label for="nnActivation">Активация (Box&lt;dyn Fn&gt;)</label>
+              <select id="nnActivation">
+                <option value="sigmoid">sigmoid</option>
+                <option value="relu">relu</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="nnOptimizer">Оптимизатор (Box&lt;dyn OptimizerTrait&gt;)</label>
+            <select id="nnOptimizer">
+              <option value="GradientDescent">GradientDescent</option>
+              <option value="Adam" selected>Adam</option>
+              <option value="RMSprop">RMSprop (в бэкенде не реализован → fallback)</option>
+              <option value="AdaGrad">AdaGrad (в бэкенде не реализован → fallback)</option>
+            </select>
+            <p class="hint">RMSprop и AdaGrad в бэкенде уходят в ветку <span class="mono">_ =&gt; Gradient Descent</span> — fallback честно воспроизведён в бинарнике.</p>
+          </div>
+          <p class="hint">В бэкенде input/hidden/output участвуют только в логе fit — математика (ndarray-средние + активация) от них не зависит.</p>
+        </div>
+        <div class="actions">
+          <button class="btn" id="btnFit" type="button">fit()</button>
+          <button class="btn ghost" id="btnTrain" type="button">Train::train()</button>
+          <button class="btn ghost" id="btnPredict" type="button">Predict::predict()</button>
+          <button class="btn ghost" id="btnFactory" type="button">create_model() + fit</button>
+        </div>
+      </div>
+
+      <!-- Демо оптимизатора и ndarray -->
+      <div class="panel">
+        <h2><span class="tag">dyn OptimizerTrait</span> · оптимизаторы и ndarray</h2>
+        <p class="sub">Цикл из <span class="mono">main()</span>: Gradient Descent и Adam на одних параметрах. Паника — настоящая, перехватывается <span class="mono">catch_unwind</span> в бинарнике.</p>
+        <div class="field">
+          <label for="optParams">params (через запятую)</label>
+          <input id="optParams" class="mono" type="text" value="1.0, 2.0, 3.0">
+        </div>
+        <div class="field">
+          <label for="optGrads">gradients (через запятую)</label>
+          <input id="optGrads" class="mono" type="text" value="0.1, 0.2, 0.3">
+        </div>
+        <div class="field">
+          <label for="optLr">learning_rate</label>
+          <input id="optLr" type="number" min="0" step="0.001" value="0.01">
+        </div>
+        <div class="field">
+          <label for="matrixRow">Строка датасета для process_matrix (сумма, f32)</label>
+          <input id="matrixRow" type="number" min="0" step="1" value="0">
+        </div>
+        <div class="actions">
+          <button class="btn blue" id="btnOpt" type="button">Прогнать цикл оптимизаторов</button>
+          <button class="btn ghost" id="btnMatrix" type="button">process_matrix()</button>
+        </div>
+        <p class="hint">Если длина gradients меньше params — бинарник реально паникует: <span class="mono">index out of bounds</span>, сообщение возвращается в JSON.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ВЫВОД ================= -->
+  <section>
+    <div class="grid">
+      <div class="panel" style="grid-column: 1 / -1;">
+        <h2><span class="tag">println!</span> · консольный вывод живого бинарника</h2>
+        <p class="sub">Строки приходят из Rust-сервера по сети: это дословные <span class="mono">println!</span> бэкенда, собранные в бинарнике и возвращённые как JSON.</p>
+        <div class="actions" style="margin-bottom: 12px;">
+          <button class="btn" id="btnMain" type="button">▶ Запустить main() на сервере</button>
+          <button class="btn ghost" id="btnHealth" type="button">Проверить мост (/api/health)</button>
+          <button class="btn ghost" id="btnClear" type="button">Очистить лог</button>
+        </div>
+        <pre id="log" aria-live="polite"></pre>
+        <div class="cards">
+          <div class="card">
+            <div class="k">Train::train — ассоциированный тип Output</div>
+            <div class="t" id="cardTrainTitle">—</div>
+            <div class="v mono" id="cardTrainValue">—</div>
+          </div>
+          <div class="card">
+            <div class="k">Predict::predict — ассоциированный тип Output</div>
+            <div class="t" id="cardPredictTitle">—</div>
+            <div class="v mono" id="cardPredictValue">—</div>
+          </div>
+          <div class="card">
+            <div class="k">OptimizerTrait::optimize</div>
+            <div class="t" id="cardOptTitle">—</div>
+            <div class="v mono" id="cardOptValue">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= АРХИТЕКТУРА ================= -->
+  <section>
+    <div class="panel">
+      <h2><span class="tag">Архитектура</span> · мост и иерархия трейтов бэкенда</h2>
+      <p class="sub">Слева — сетевой мост, справа — то, что исполняет бинарник.</p>
+      <div class="diagram mono">
+        <div class="drow">
+          <div class="dbox trait">fetch() из страницы<span>POST JSON · относительные URL</span></div>
+          <div class="dbox model">axum 0.8 на 0.0.0.0:3000<span>Router: /api/* + embedded index.html</span></div>
+          <div class="dbox impl">ml.rs — ML-движок<span>трейты, ndarray, потоки, typestate</span></div>
+        </div>
+        <div class="darrow">▼ внутри бинарника — иерархия трейтов из main.rs</div>
+        <div class="drow">
+          <div class="dbox trait">trait Train<span>type Input; type Output; train()</span></div>
+          <div class="dbox trait">trait Predict<span>type Input; type Output; predict()</span></div>
+        </div>
+        <div class="darrow">▼ супер-трейты (наследование трейтов)</div>
+        <div class="dbox model">trait Model : Train&lt;Input = Vec&lt;Vec&lt;f64&gt;&gt;, Output = Vec&lt;f64&gt;&gt;<br>+ Predict&lt;Input = Vec&lt;Vec&lt;f64&gt;&gt;, Output = Vec&lt;f64&gt;&gt;<span>name() · fit() [метод по умолчанию] · as_any()</span></div>
+        <div class="darrow">▼ impl для конкретных моделей</div>
+        <div class="drow">
+          <div class="dbox impl">impl Model for DecisionTree<span>fit переопределён</span></div>
+          <div class="dbox impl">impl Model for NeuralNetwork<span>fit переопределён</span></div>
+          <div class="dbox impl">impl Model for RandomForest<span>использует default-метод</span></div>
+        </div>
+        <div class="darrow">▼ дополнительные механизмы</div>
+        <div class="drow">
+          <div class="dbox extra">blanket impl&lt;T: Train + ?Sized&gt; Train for &amp;T</div>
+          <div class="dbox extra">ModelWrapper&lt;M&gt; — Deref-делегирование</div>
+          <div class="dbox extra">DatasetWrapper&lt;D&gt; + blanket impl Batch (GAT)</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 9 ВИДОВ ПОЛИМОРФИЗМА ================= -->
+  <section>
+    <div class="panel">
+      <h2><span class="tag">main.rs</span> · 9 видов полиморфизма, исполняемых бинарником</h2>
+      <p class="sub">Каждый вид — реальный код, скомпилированный в <span class="mono">rust-ml-server</span> (порт <span class="mono">ml.rs</span>). Кнопка «Запустить main() на сервере» исполняет их все через сеть.</p>
+      <div class="kinds">
+
+        <details class="kind" open>
+          <summary><span class="num">1</span>Иерархия трейтов: супер-трейты, default-методы, upcasting</summary>
+          <div class="body">
+            <p>Model наследует Train и Predict с фиксированными ассоциированными типами; один <span class="mono">Box&lt;dyn Model&gt;</span> умеет train(), predict() и name(). RandomForest получает fit по умолчанию. Upcasting <span class="mono">&amp;dyn Model → &amp;dyn Train</span> стабилен с Rust 1.86.</p>
+            <pre class="snippet">trait Model: Train&lt;Input = Vec&lt;Vec&lt;f64&gt;&gt;, Output = Vec&lt;f64&gt;&gt;
+            + Predict&lt;Input = Vec&lt;Vec&lt;f64&gt;&gt;, Output = Vec&lt;f64&gt;&gt; {
+    fn fit(&amp;mut self, data: &amp;Vec&lt;Vec&lt;f64&gt;&gt;, labels: &amp;[f64]) { /* default */ }
+    fn as_any(&amp;self) -&gt; &amp;dyn Any;
+}
+let as_train: &amp;dyn Train&lt;Input = …, Output = …&gt; = model_dyn; // upcasting</pre>
+            <span class="ref">main.rs: <b>31–52</b> · лог: «upcast &amp;dyn Model -&gt; &amp;dyn Train»</span>
+          </div>
+        </details>
+
+        <details class="kind">
+          <summary><span class="num">2</span>Ad-hoc: Index, Display/Debug/Default, generic-числа</summary>
+          <div class="body">
+            <p>Перегрузка оператора индексации и стандартных трейтов, числовая абстракция Scalar для одной функции над f64/f32.</p>
+            <pre class="snippet">impl Index&lt;usize&gt; for SimpleDataset { type Output = Vec&lt;f64&gt;; … }
+impl fmt::Display for DecisionTree { … }
+trait Scalar: Copy + PartialOrd + Add&lt;Output = Self&gt;
+             + Div&lt;Output = Self&gt; + From&lt;u16&gt; {}
+fn scalar_mean&lt;S: Scalar&gt;(xs: &amp;[S]) -&gt; S</pre>
+            <span class="ref">main.rs: <b>528–605</b> · лог: «dataset_wrapper[0]», «scalar_mean f32»</span>
+          </div>
+        </details>
+
+        <details class="kind">
+          <summary><span class="num">3</span>impl Trait: APIT и RPIT</summary>
+          <div class="body">
+            <p>Статический полиморфизм без дженерик-заголовка. RPIT возвращает один конкретный тип, поэтому фабрике create_model нужен Box&lt;dyn Model&gt;.</p>
+            <pre class="snippet">fn train_model_apit(model: &amp;impl Train&lt;…&gt;, data: &amp;Vec&lt;Vec&lt;f64&gt;&gt;) -&gt; Vec&lt;f64&gt;
+fn make_adam() -&gt; impl OptimizerTrait
+fn make_sigmoid() -&gt; impl Fn(f64) -&gt; f64</pre>
+            <span class="ref">main.rs: <b>607–629</b> · лог: «RPIT make_adam»</span>
+          </div>
+        </details>
+
+        <details class="kind">
+          <summary><span class="num">4</span>Замыкания: Box&lt;dyn Fn&gt; как функции активации</summary>
+          <div class="body">
+            <p>Активация NN — замыкание за trait-объектом; sigmoid и relu взаимозаменяемы без изменения типа сети.</p>
+            <pre class="snippet">type Activation = Box&lt;dyn Fn(f64) -&gt; f64 + Send&gt;;
+struct NeuralNetwork { …, activation: Activation }
+mean.iter().map(|&amp;x| (self.activation)(x)).collect()</pre>
+            <span class="ref">main.rs: <b>294–297</b> · лог: «sigmoid-NN / relu-NN predict»</span>
+          </div>
+        </details>
+
+        <details class="kind">
+          <summary><span class="num">5</span>Blanket-реализации и ?Sized</summary>
+          <div class="body">
+            <p>Любая ссылка &amp;T тоже Train; одна функция describe работает и с конкретным типом, и с trait-объектом. Вызов внутри — только через UFCS, иначе бесконечная рекурсия.</p>
+            <pre class="snippet">impl&lt;T: Train + ?Sized&gt; Train for &amp;T {
+    fn train(&amp;self, data: &amp;Self::Input) -&gt; Self::Output { T::train(*self, data) }
+}
+fn describe&lt;M&gt;(model: &amp;M) where M: Model + ?Sized</pre>
+            <span class="ref">main.rs: <b>631–655</b> · лог: «describe&lt;M: Model + ?Sized&gt;»</span>
+          </div>
+        </details>
+
+        <details class="kind">
+          <summary><span class="num">6</span>Const generics и GATs</summary>
+          <div class="body">
+            <p>Размеры слоя проверяются на этапе компиляции; GAT абстрагирует заимствованное представление контейнера.</p>
+            <pre class="snippet">struct Layer&lt;const IN: usize, const OUT: usize&gt; { weights: [[f64; OUT]; IN] }
+trait Batch {
+    type View&lt;'a&gt; where Self: 'a;
+    fn batch(&amp;self) -&gt; Self::View&lt;'_&gt;;
+}</pre>
+            <span class="ref">main.rs: <b>657–711</b> · лог: «Layer&lt;3,2&gt;.predict([1,2,3])»</span>
+          </div>
+        </details>
+
+        <details class="kind">
+          <summary><span class="num">7</span>Рефлексия: Any + downcasting</summary>
+          <div class="body">
+            <p>Трейт-объект умеет отдать свой конкретный тип: у NN читаем learning_rate после downcast, у дерева он возвращает None.</p>
+            <pre class="snippet">fn as_any(&amp;self) -&gt; &amp;dyn Any { self }
+if let Some(nn) = boxed.as_any().downcast_ref::&lt;NeuralNetwork&gt;() { … }</pre>
+            <span class="ref">main.rs: <b>50</b> · лог: «downcast к NeuralNetwork удался»</span>
+          </div>
+        </details>
+
+        <details class="kind">
+          <summary><span class="num">8</span>Потокобезопасность: Send/Sync, Arc&lt;Mutex&lt;dyn…&gt;&gt;</summary>
+          <div class="body">
+            <p>Один dyn Model в Arc&lt;Mutex&lt;…&gt;&gt; обучается из РЕАЛЬНЫХ потоков бинарника при каждом запросе run_main.</p>
+            <pre class="snippet">let shared: Arc&lt;Mutex&lt;Box&lt;dyn Model + Send&gt;&gt;&gt; =
+    Arc::new(Mutex::new(Box::new(DecisionTree::new(2, 2))));
+std::thread::spawn(move || { shared.lock().unwrap().fit(&amp;data, &amp;labels); })</pre>
+            <span class="ref">main.rs: <b>713–716</b> · лог: «[поток 0] fit через Arc&lt;Mutex&lt;…&gt;&gt;»</span>
+          </div>
+        </details>
+
+        <details class="kind">
+          <summary><span class="num">9</span>Typestate, sealed traits, HRTB</summary>
+          <div class="body">
+            <p>PhantomData запрещает predict у необученной модели компиляторно; sealed закрывает иерархию оптимизаторов; HRTB — полиморфизм по временам жизни.</p>
+            <pre class="snippet">struct TypedModel&lt;S&gt; { inner: DecisionTree, _state: PhantomData&lt;S&gt; }
+// predict существует только у TypedModel&lt;Trained&gt;
+trait SealedOptimizer: sealed::Sealed { … }
+F: for&lt;'a&gt; Fn(&amp;'a [f64]) -&gt; f64</pre>
+            <span class="ref">main.rs: <b>718–789</b> · лог: «typestate predict после fit»</span>
+          </div>
+        </details>
+
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Фронтенд ← fetch → rust-ml-server (axum · tokio · ndarray) · ML-движок — порт rust-ml-demo/src/main.rs ·
+  всё считается в живом бинарнике, страница только рисует
+</footer>
+
+<script>
+'use strict';
+
+// ============================== СОСТОЯНИЕ ==============================
+const DEFAULT_DATASET = { data: [[1.0,2.0,3.0],[4.0,5.0,6.0],[7.0,8.0,9.0]], labels: [0.0,1.0,0.0] };
+let ds = { data: DEFAULT_DATASET.data.map(r => r.slice()), labels: DEFAULT_DATASET.labels.slice() };
+
+const $ = id => document.getElementById(id);
+const logEl = $('log');
+
+function log(line) {
+  logEl.textContent += line + '\n';
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function logWarn(line) {
+  logEl.textContent += '⚠ ' + line + '\n';
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function clearLog() { logEl.textContent = ''; }
+function parseVec(text) {
+  return String(text).split(/[,\s]+/).filter(s => s.length > 0).map(Number).filter(v => !isNaN(v));
+}
+function setCard(prefix, title, value) {
+  $(prefix + 'Title').textContent = title;
+  $(prefix + 'Value').textContent = value;
+}
+
+// ============================== СЕТЕВОЙ МОСТ ==============================
+async function api(endpoint, payload) {
+  let resp;
+  try {
+    resp = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  } catch (e) {
+    setBridge(false, null);
+    throw new Error('нет соединения с rust-ml-server — запустите бинарник');
+  }
+  let j;
+  try { j = await resp.json(); }
+  catch (e) { throw new Error('сервер вернул не-JSON ответ (HTTP ' + resp.status + ')'); }
+  (j.log || []).forEach(line => log(line));
+  if (j.ok === false) throw new Error(j.error || 'ошибка на стороне сервера');
+  return j;
+}
+
+function setBridge(online, rustc) {
+  const b = $('bridge'), s = $('bridgeState');
+  b.classList.toggle('online', online);
+  b.classList.toggle('offline', !online);
+  s.textContent = online
+    ? '● мост живой: ' + (rustc || 'rustc') + ' — вычисления идут в бинарнике'
+    : '○ мост недоступен — запустите rust-ml-server';
+}
+
+async function checkHealth() {
+  try {
+    const r = await fetch('/api/health');
+    const j = await r.json();
+    setBridge(!!j.ok, j.rustc);
+    log('[' + new Date().toLocaleTimeString() + '] /api/health → ok · ' + j.rustc);
+    log('Эндпоинты: ' + (j.endpoints || []).join(', '));
+    return true;
+  } catch (e) {
+    setBridge(false, null);
+    logWarn('нет ответа от /api/health — сервер не запущен');
+    return false;
+  }
+}
+
+// ============================== ТЕЛО ЗАПРОСА ==============================
+function nnConfig() {
+  return {
+    input: Math.trunc(Number($('nnInput').value)) || 3,
+    hidden: Math.trunc(Number($('nnHidden').value)) || 4,
+    output: Math.trunc(Number($('nnOutput').value)) || 1,
+    lr: Number($('nnLr').value) || 0.01,
+    optimizer: $('nnOptimizer').value,
+    activation: $('nnActivation').value,
+  };
+}
+function modelPayload() {
+  return {
+    model_type: $('modelType').value,
+    data: ds.data,
+    labels: ds.labels,
+    max_depth: Math.trunc(Number($('maxDepth').value)) || 3,
+    min_samples_split: Math.trunc(Number($('minSplit').value)) || 2,
+    nn: nnConfig(),
+    activation: $('nnActivation').value,
+  };
+}
+
+function setBusy(btn, busy) { btn.disabled = busy; }
+
+async function guarded(btn, fn) {
+  setBusy(btn, true);
+  try { await fn(); }
+  catch (e) { logWarn(e.message); }
+  finally { setBusy(btn, false); }
+}
+
+// ============================== ДЕЙСТВИЯ ==============================
+$('btnFit').addEventListener('click', () => guarded($('btnFit'), async () => {
+  const j = await api('/api/fit', modelPayload());
+  log('-- /api/fit → ' + j.model + ' (Box<dyn Model>) --');
+}));
+$('btnTrain').addEventListener('click', () => guarded($('btnTrain'), async () => {
+  const j = await api('/api/train', modelPayload());
+  setCard('cardTrain', j.model + ' · Train::train (Rust)', j.train_fmt);
+}));
+$('btnPredict').addEventListener('click', () => guarded($('btnPredict'), async () => {
+  const j = await api('/api/predict', modelPayload());
+  setCard('cardPredict', j.model + ' · Predict::predict [' + j.activation + '] (Rust)', j.predictions_fmt);
+}));
+$('btnFactory').addEventListener('click', () => guarded($('btnFactory'), async () => {
+  const j = await api('/api/factory', modelPayload());
+  log('-- /api/factory → Trained model: ' + j.model + ' --');
+}));
+$('btnOpt').addEventListener('click', () => guarded($('btnOpt'), async () => {
+  const j = await api('/api/optimize', {
+    params: parseVec($('optParams').value),
+    gradients: parseVec($('optGrads').value),
+    lr: Number($('optLr').value) || 0,
+  });
+  const ok = (j.results || []).filter(r => !r.panic);
+  if (ok.length) setCard('cardOpt', ok[ok.length - 1].name + ' · optimize (Rust)', ok[ok.length - 1].fmt);
+}));
+$('btnMatrix').addEventListener('click', () => guarded($('btnMatrix'), async () => {
+  const row = Math.max(0, Math.trunc(Number($('matrixRow').value)) || 0);
+  await api('/api/matrix', { row, data: ds.data });
+}));
+$('btnMain').addEventListener('click', () => guarded($('btnMain'), async () => {
+  clearLog();
+  const j = await api('/api/run_main', { data: ds.data, labels: ds.labels, nn: nnConfig() });
+  log('-- /api/run_main: весь конвейер main() исполнен в бинарнике --');
+}));
+$('btnHealth').addEventListener('click', () => guarded($('btnHealth'), checkHealth));
+$('btnClear').addEventListener('click', clearLog);
+
+// ============================== РЕДАКТОР ДАТАСЕТА ==============================
+function renderDataset() {
+  const tbl = $('datasetTable');
+  let html = '<thead><tr><th>строка</th>';
+  for (let c = 0; c < ds.data[0].length; c++) html += '<th>признак ' + c + '</th>';
+  html += '<th>метка</th></tr></thead><tbody>';
+  for (let r = 0; r < ds.data.length; r++) {
+    html += '<tr><td>' + r + '</td>';
+    for (let c = 0; c < ds.data[r].length; c++) {
+      html += '<td><input type="number" step="any" value="' + ds.data[r][c] +
+              '" data-r="' + r + '" data-c="' + c + '" aria-label="строка ' + r + ', признак ' + c + '"></td>';
+    }
+    html += '<td class="lbl"><input type="number" step="any" value="' + ds.labels[r] +
+            '" data-r="' + r + '" data-label="1" aria-label="метка строки ' + r + '"></td></tr>';
+  }
+  html += '</tbody>';
+  tbl.innerHTML = html;
+}
+
+$('datasetTable').addEventListener('input', e => {
+  const t = e.target;
+  const r = Number(t.dataset.r);
+  if (t.dataset.c !== undefined) {
+    const v = Number(t.value);
+    if (!isNaN(v)) ds.data[r][Number(t.dataset.c)] = v;
+  } else if (t.dataset.label) {
+    const v = Number(t.value);
+    if (!isNaN(v)) ds.labels[r] = v;
+  }
+});
+
+$('btnAddRow').addEventListener('click', () => {
+  ds.data.push(Array(ds.data[0].length).fill(0));
+  ds.labels.push(0);
+  renderDataset();
+});
+$('btnDelRow').addEventListener('click', () => {
+  if (ds.data.length > 1) { ds.data.pop(); ds.labels.pop(); renderDataset(); }
+});
+$('btnAddCol').addEventListener('click', () => {
+  ds.data.forEach(row => row.push(0));
+  renderDataset();
+});
+$('btnDelCol').addEventListener('click', () => {
+  if (ds.data[0].length > 1) { ds.data.forEach(row => row.pop()); renderDataset(); }
+});
+$('btnReset').addEventListener('click', () => {
+  ds = { data: DEFAULT_DATASET.data.map(r => r.slice()), labels: DEFAULT_DATASET.labels.slice() };
+  renderDataset();
+  clearLog();
+  log('Датасет сброшен к датасету бэкенда ([[1,2,3],[4,5,6],[7,8,9]], метки [0,1,0])');
+});
+
+$('modelType').addEventListener('change', () => {
+  $('nnBlock').hidden = $('modelType').value !== 'NeuralNetwork';
+});
+
+// ============================== СТАРТ ==============================
+renderDataset();
+log('Фронтенд подключён к rust-ml-server. Все вычисления выполняет живой бинарник (axum).');
+log('Нажмите «Запустить main() на сервере» — полный конвейер уйдёт по сети и вернётся как JSON.');
+checkHealth();
+</script>
+</body>
+</html>

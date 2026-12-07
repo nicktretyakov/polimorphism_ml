@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rust ML Demo — веб-фронтенд</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bg: #0e1014;
+    --panel: #161a22;
+    --panel2: #1c212c;
+    --border: #2a3040;
+    --text: #e7eaf0;
+    --muted: #98a2b3;
+    --accent: #f97316;
+    --accent-soft: rgba(249, 115, 22, 0.12);
+    --blue: #60a5fa;
+    --green: #34d399;
+    --radius: 14px;
+  }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    line-height: 1.55;
+  }
+  .mono, pre, code {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, "JetBrains Mono", Menlo, monospace;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: clamp(14px, 3vw, 36px); }
+
+  /* Шапка */
+  header.hero {
+    border-bottom: 1px solid var(--border);
+    background:
+      radial-gradient(900px 260px at 15% -40%, rgba(249,115,22,.16), transparent 60%),
+      radial-gradient(700px 240px at 90% -30%, rgba(96,165,250,.12), transparent 60%);
+  }
+  header.hero h1 { margin: 6px 0 8px; font-size: clamp(1.45rem, 4.5vw, 2.3rem); line-height: 1.2; }
+  header.hero h1 .accent { color: var(--accent); }
+  .lead { color: var(--muted); margin: 0 0 14px; max-width: 62ch; font-size: clamp(.9rem, 2vw, .98rem); }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: clamp(14px, 2.5vw, 22px); }
+  .badge {
+    border: 1px solid var(--border); border-radius: 999px;
+    padding: 3px 12px; font-size: .74rem; color: var(--muted);
+    background: var(--panel);
+  }
+  .badge b { color: var(--accent); font-weight: 600; }
+
+  /* Секции и панели */
+  section { margin: clamp(18px, 3.5vw, 30px) 0; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: clamp(14px, 2.5vw, 22px);
+    min-width: 0;
+  }
+  .panel h2 { margin: 0 0 4px; font-size: clamp(1.05rem, 2.6vw, 1.28rem); }
+  .panel h2 .tag { color: var(--accent); font-weight: 600; }
+  .sub { color: var(--muted); font-size: .84rem; margin: 0 0 14px; }
+  .grid {
+    display: grid; gap: 16px; align-items: start;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  }
+
+  /* Поля ввода */
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; min-width: 0; }
+  .field label { font-size: .78rem; color: var(--muted); }
+  input, select {
+    background: var(--panel2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 9px; padding: 8px 10px;
+    font: inherit; font-size: .9rem; width: 100%; min-width: 0;
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .hint { color: var(--muted); font-size: .74rem; margin: 6px 0 0; }
+
+  /* Кнопки */
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .btn {
+    appearance: none; cursor: pointer; border-radius: 9px;
+    border: 1px solid transparent; padding: 9px 14px;
+    font: inherit; font-size: .88rem; font-weight: 600;
+    background: var(--accent); color: #14100c;
+    flex: 1 1 auto; min-width: 130px;
+    transition: transform .05s ease, filter .15s ease;
+  }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:active { transform: translateY(1px); }
+  .btn.ghost { background: transparent; color: var(--text); border-color: var(--border); }
+  .btn.ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.blue { background: var(--blue); color: #0b1220; }
+
+  /* Редактор датасета */
+  .table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+  table.dataset { border-collapse: collapse; width: 100%; min-width: 500px; }
+  .dataset th, .dataset td {
+    padding: 5px 6px; border-bottom: 1px solid var(--border);
+    text-align: center; font-size: .78rem; color: var(--muted);
+    white-space: nowrap;
+  }
+  .dataset tr:last-child td { border-bottom: none; }
+  .dataset input {
+    width: 50px; padding: 5px 4px; text-align: center;
+    font-family: ui-monospace, Consolas, monospace; font-size: .82rem;
+  }
+  .dataset td.lbl { background: var(--accent-soft); }
+
+  /* Консоль */
+  pre#log {
+    margin: 0; background: #0a0c10; border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px;
+    max-height: 480px; overflow: auto;
+    font-size: clamp(.74rem, 1.7vw, .84rem); line-height: 1.5;
+    white-space: pre-wrap; word-break: break-word;
+    color: #cdd6e4;
+  }
+
+  /* Карточки результатов */
+  .cards {
+    display: grid; gap: 12px; margin-top: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  }
+  .card { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+  .card .k { color: var(--muted); font-size: .74rem; }
+  .card .t { font-weight: 600; font-size: .9rem; margin: 2px 0; }
+  .card .v { color: var(--green); font-size: .84rem; word-break: break-all; }
+
+  /* Диаграмма трейтов */
+  .diagram { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+  .drow { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .dbox {
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--panel2); padding: 10px 14px;
+    text-align: center; font-size: .82rem; min-width: 150px; flex: 0 1 auto;
+  }
+  .dbox span { color: var(--muted); font-size: .74rem; display: block; margin-top: 2px; }
+  .dbox.trait { border-color: rgba(96,165,250,.55); }
+  .dbox.model { border-color: rgba(249,115,22,.65); background: var(--accent-soft); max-width: 100%; }
+  .dbox.impl { border-color: rgba(52,211,153,.5); }
+  .dbox.extra { color: var(--muted); border-style: dashed; }
+  .darrow { text-align: center; color: var(--muted); font-size: .76rem; }
+
+  /* 9 видов полиморфизма */
+  .kinds { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+  .kind { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+  .kind summary {
+    cursor: pointer; padding: 12px 16px; font-weight: 600; font-size: .92rem;
+    list-style: none; display: flex; gap: 10px; align-items: baseline;
+  }
+  .kind summary::-webkit-details-marker { display: none; }
+  .kind summary .num { color: var(--accent); font-family: ui-monospace, Consolas, monospace; }
+  .kind summary:hover { color: var(--accent); }
+  .kind .body { padding: 0 16px 14px; color: var(--muted); font-size: .84rem; }
+  .kind .body p { margin: 0 0 10px; }
+  pre.snippet {
+    margin: 0; background: #0a0c10; border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px; overflow-x: auto;
+    font-size: .74rem; line-height: 1.5; color: #cdd6e4;
+  }
+  .kind .ref { font-size: .72rem; color: var(--muted); margin-top: 8px; display: block; }
+  .kind .ref b { color: var(--accent); font-weight: 600; }
+
+  footer {
+    border-top: 1px solid var(--border); color: var(--muted);
+    padding: 18px clamp(14px, 3vw, 36px); text-align: center; font-size: .8rem;
+  }
+
+  @media (max-width: 640px) {
+    .row2, .row3 { grid-template-columns: 1fr; }
+    .btn { min-width: 100%; }
+    .drow { flex-direction: column; align-items: stretch; }
+    .dbox { min-width: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1><span class="accent">Rust ML Demo</span> — веб-фронтенд бэкенда</h1>
+    <p class="lead">
+      Бэкенд — консольное Rust-приложение (<span class="mono">rust-ml-demo/src/main.rs</span>: DecisionTree,
+      NeuralNetwork, RandomForest, оптимизаторы, 9 видов полиморфизма). HTTP API у консольной программы нет,
+      поэтому это статическая страница: арифметика и логи бэкенда перенесены в JavaScript 1-в-1 — всё считается
+      локально в браузере, без сервера и без сборки.
+    </p>
+    <div class="badges">
+      <span class="badge">один <b>self-contained</b> HTML-файл</span>
+      <span class="badge">порт <b>main.rs</b> (1192 строки) → JS</span>
+      <span class="badge">бэкенд: <b>rustc 1.100.1 · ndarray 0.16.1</b></span>
+      <span class="badge">значения совпадают с прогоном <b>run2.log</b></span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ================= ПАНЕЛЬ УПРАВЛЕНИЯ ================= -->
+  <section>
+    <div class="grid">
+
+      <!-- Датасет -->
+      <div class="panel" style="grid-column: 1 / -1;">
+        <h2><span class="tag">SimpleDataset</span> · редактор данных</h2>
+        <p class="sub">Матрица признаков <span class="mono">Vec&lt;Vec&lt;f64&gt;&gt;</span> и метки <span class="mono">&amp;[f64]</span>. По умолчанию — датасет из <span class="mono">main()</span>.</p>
+        <div class="table-scroll">
+          <table class="dataset" id="datasetTable" aria-label="Редактор датасета"></table>
+        </div>
+        <div class="actions">
+          <button class="btn ghost" id="btnAddRow" type="button">+ строка</button>
+          <button class="btn ghost" id="btnDelRow" type="button">− строка</button>
+          <button class="btn ghost" id="btnAddCol" type="button">+ столбец</button>
+          <button class="btn ghost" id="btnDelCol" type="button">− столбец</button>
+          <button class="btn ghost" id="btnReset" type="button">Сбросить к датасету бэкенда</button>
+        </div>
+      </div>
+
+      <!-- Конфигурация модели -->
+      <div class="panel">
+        <h2><span class="tag">create_model()</span> · конфигурация модели</h2>
+        <p class="sub">Аналог enum-фабрики <span class="mono">ModelType</span> → <span class="mono">Box&lt;dyn Model&gt;</span>.</p>
+        <div class="field">
+          <label for="modelType">Тип модели (ModelType)</label>
+          <select id="modelType">
+            <option value="DecisionTree">DecisionTree</option>
+            <option value="NeuralNetwork">NeuralNetwork</option>
+            <option value="RandomForest">RandomForest</option>
+          </select>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="maxDepth">max_depth</label>
+            <input id="maxDepth" type="number" min="0" step="1" value="3">
+          </div>
+          <div class="field">
+            <label for="minSplit">min_samples_split</label>
+            <input id="minSplit" type="number" min="1" step="1" value="2">
+          </div>
+        </div>
+        <div id="nnBlock" hidden>
+          <div class="row3">
+            <div class="field">
+              <label for="nnInput">input_size</label>
+              <input id="nnInput" type="number" min="1" step="1" value="3">
+            </div>
+            <div class="field">
+              <label for="nnHidden">hidden_size</label>
+              <input id="nnHidden" type="number" min="1" step="1" value="4">
+            </div>
+            <div class="field">
+              <label for="nnOutput">output_size</label>
+              <input id="nnOutput" type="number" min="1" step="1" value="1">
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="nnLr">learning_rate</label>
+              <input id="nnLr" type="number" min="0" step="0.001" value="0.01">
+            </div>
+            <div class="field">
+              <label for="nnActivation">Активация (Box&lt;dyn Fn&gt;)</label>
+              <select id="nnActivation">
+                <option value="sigmoid">sigmoid</option>
+                <option value="relu">relu</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="nnOptimizer">Оптимизатор (Box&lt;dyn OptimizerTrait&gt;)</label>
+            <select id="nnOptimizer">
+              <option value="GradientDescent">GradientDescent</option>
+              <option value="Adam" selected>Adam</option>
+              <option value="RMSprop">RMSprop (в бэкенде не реализован → fallback)</option>
+              <option value="AdaGrad">AdaGrad (в бэкенде не реализован → fallback)</option>
+            </select>
+            <p class="hint">RMSprop и AdaGrad в бэкенде уходят в ветку <span class="mono">_ =&gt; Gradient Descent</span> — fallback честно воспроизведён.</p>
+          </div>
+          <p class="hint">В бэкенде input/hidden/output участвуют только в логе fit — математика (средние по осям + активация) от них не зависит.</p>
+        </div>
+        <div class="actions">
+          <button class="btn" id="btnFit" type="button">fit()</button>
+          <button class="btn ghost" id="btnTrain" type="button">Train::train()</button>
+          <button class="btn ghost" id="btnPredict" type="button">Predict::predict()</button>
+          <button class="btn ghost" id="btnFactory" type="button">create_model() + fit</button>
+        </div>
+      </div>
+
+      <!-- Демо оптимизатора и ndarray -->
+      <div class="panel">
+        <h2><span class="tag">dyn OptimizerTrait</span> · оптимизаторы и ndarray</h2>
+        <p class="sub">Цикл из <span class="mono">main()</span>: Gradient Descent и Adam на одних параметрах.</p>
+        <div class="field">
+          <label for="optParams">params (через запятую)</label>
+          <input id="optParams" class="mono" type="text" value="1.0, 2.0, 3.0">
+        </div>
+        <div class="field">
+          <label for="optGrads">gradients (через запятую)</label>
+          <input id="optGrads" class="mono" type="text" value="0.1, 0.2, 0.3">
+        </div>
+        <div class="field">
+          <label for="optLr">learning_rate</label>
+          <input id="optLr" type="number" min="0" step="0.001" value="0.01">
+        </div>
+        <div class="field">
+          <label for="matrixRow">Строка датасета для process_matrix (сумма, f32)</label>
+          <input id="matrixRow" type="number" min="0" step="1" value="0">
+        </div>
+        <div class="actions">
+          <button class="btn blue" id="btnOpt" type="button">Прогнать цикл оптимизаторов</button>
+          <button class="btn ghost" id="btnMatrix" type="button">process_matrix()</button>
+        </div>
+        <p class="hint">Если длина gradients меньше params — воспроизводится паника бэкенда <span class="mono">index out of bounds</span>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ВЫВОД ================= -->
+  <section>
+    <div class="grid">
+      <div class="panel" style="grid-column: 1 / -1;">
+        <h2><span class="tag">println!</span> · консольный вывод</h2>
+        <p class="sub">Строки лога — дословные <span class="mono">println!</span> бэкенда (они на английском в исходнике; сообщения о default-методе — на русском, как в main.rs). Кнопка ниже реплицирует весь <span class="mono">main()</span> от начала до конца с текущим датасетом и конфигурацией.</p>
+        <div class="actions" style="margin-bottom: 12px;">
+          <button class="btn" id="btnMain" type="button">▶ Запустить main() целиком</button>
+          <button class="btn ghost" id="btnClear" type="button">Очистить лог</button>
+        </div>
+        <pre id="log" aria-live="polite"></pre>
+        <div class="cards">
+          <div class="card">
+            <div class="k">Train::train — ассоциированный тип Output</div>
+            <div class="t" id="cardTrainTitle">—</div>
+            <div class="v mono" id="cardTrainValue">—</div>
+          </div>
+          <div class="card">
+            <div class="k">Predict::predict — ассоциированный тип Output</div>
+            <div class="t" id="cardPredictTitle">—</div>
+            <div class="v mono" id="cardPredictValue">—</div>
+          </div>
+          <div class="card">
+            <div class="k">OptimizerTrait::optimize</div>
+            <div class="t" id="cardOptTitle">—</div>
+            <div class="v mono" id="cardOptValue">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= АРХИТЕКТУРА ================= -->
+  <section>
+    <div class="panel">
+      <h2><span class="tag">Архитектура</span> · иерархия трейтов бэкенда</h2>
+      <p class="sub">То, что реализовано в <span class="mono">main.rs</span> и перенесено на эту страницу.</p>
+      <div class="diagram mono">
+        <div class="drow">
+          <div class="dbox trait">trait Train<span>type Input; type Output; train()</span></div>
+          <div class="dbox trait">trait Predict<span>type Input; type Output; predict()</span></div>
+        </div>
+        <div class="darrow">▼ супер-трейты (наследование трейтов)</div>
+        <div class="dbox model">trait Model : Train&lt;Input = Vec&lt;Vec&lt;f64&gt;&gt;, Output = Vec&lt;f64&gt;&gt;<br>+ Predict&lt;Input = Vec&lt;Vec&lt;f64&gt;&gt;, Output = Vec&lt;f64&gt;&gt;<span>name() · fit() [метод по умолчанию] · as_any()</span></div>
+        <div class="darrow">▼ impl для конкретных моделей</div>
+        <div class="drow">
+          <div class="dbox impl">impl Model for DecisionTree<span>fit переопределён</span></div>
+          <div class="dbox impl">impl Model for NeuralNetwork<span>fit переопределён</span></div>
+          <div class="dbox impl">impl Model for RandomForest<span>использует default-метод</span></div>
+        </div>
+        <div class="darrow">▼ дополнительные механизмы</div>
+        <div class="drow">
+          <div class="dbox extra">blanket impl&lt;T: Train + ?Sized&gt; Train for &amp;T</div>
+          <div class="dbox extra">ModelWrapper&lt;M&gt; — Deref-делегирование (устар. путь)</div>
+          <div class="dbox extra">DatasetWrapper&lt;D&gt; + blanket impl Batch (GAT)</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 9 ВИДОВ ПОЛИМОРФИЗМА ================= -->
+  <section>
+    <div class="panel">
+      <h2><span class="tag">main.rs</span> · 9 видов полиморфизма, добавленных в бэкенд</h2>
+      <p class="sub">Каждый вид — реальный код из <span class="mono">rust-ml-demo/src/main.rs</span> с номерами строк и проверкой в логе прогона.</p>
+      <div class="kinds">
+
+        <details class="kind" open>
+          <summary><span class="num">1</span>Иерархия трейтов: супер-трейты, default-методы, upcasting</summary>
+          <div class="body">
+            <p>Model наследует Train и Predict с фиксированными ассоциированными типами; один <span class="mono">Box&lt;dyn Model&gt;</span> умеет train(), predict() и name(). RandomForest получает fit по умолчанию. Upcasting <span class="mono">&amp;dyn Model → &amp;dyn Train</span> стабилен с Rust 1.86.</p>
+            <pre class="snippet">trait Model: Train&lt;Input = Vec&lt;Vec&lt;f64&gt;&gt;, Output = Vec&lt;f64&gt;&gt;
+            + Predict&lt;Input = Vec&lt;Vec&lt;f64&gt;&gt;, Output = Vec&lt;f64&gt;&gt; {
+    fn fit(&amp;mut self, data: &amp;Vec&lt;Vec&lt;f64&gt;&gt;, labels: &amp;[f64]) { /* default */ }
+    fn as_any(&amp;self) -&gt; &amp;dyn Any;
+}
+let as_train: &amp;dyn Train&lt;Input = …, Output = …&gt; = model_dyn; // upcasting</pre>
+            <span class="ref">main.rs: <b>31–52</b> · лог: «upcast &amp;dyn Model -&gt; &amp;dyn Train»</span>
+          </div>
+        </details>
+
+        <details class="kind">
+          <summary><span class="num">2</span>Ad-hoc: Index, Display/Debug/Default, generic-числа</summary>
+          <div class="body">
+            <p>Перегрузка оператора индексации и стандартных трейтов, числовая абстракция Scalar для одной функции над f64/f32.</p>
+            <pre class="snippet">impl Index&lt;usize&gt; for SimpleDataset { type Output = Vec&lt;f64&gt;; … }
+impl fmt::Display for DecisionTree { … }
+trait Scalar: Copy + PartialOrd + Add&lt;Output = Self&gt;
+             + Div&lt;Output = Self&gt; + From&lt;u16&gt; {}
+fn scalar_mean&lt;S: Scalar&gt;(xs: &amp;[S]) -&gt; S</pre>
+            <span class="ref">main.rs: <b>528–605</b> · лог: «dataset_wrapper[0]», «scalar_mean f32»</span>
+          </div>
+        </details>
+
+        <details class="kind">
+          <summary><span class="num">3</span>impl Trait: APIT и RPIT</summary>
+          <div class="body">
+            <p>Статический полиморфизм без дженерик-заголовка. RPIT возвращает один конкретный тип, поэтому фабрике create_model нужен Box&lt;dyn Model&gt;.</p>
+            <pre class="snippet">fn train_model_apit(model: &amp;impl Train&lt;…&gt;, data: &amp;Vec&lt;Vec&lt;f64&gt;&gt;) -&gt; Vec&lt;f64&gt;
+fn make_adam() -&gt; impl OptimizerTrait
+fn make_sigmoid() -&gt; impl Fn(f64) -&gt; f64</pre>
+            <span class="ref">main.rs: <b>607–629</b> · лог: «RPIT make_adam»</span>
+          </div>
+        </details>
+
+        <details class="kind">
+          <summary><span class="num">4</span>Замыкания: Box&lt;dyn Fn&gt; как функции активации</summary>
+          <div class="body">
+            <p>Активация NN — замыкание за trait-объектом; sigmoid и relu взаимозаменяемы без изменения типа сети.</p>
+            <pre class="snippet">type Activation = Box&lt;dyn Fn(f64) -&gt; f64 + Send&gt;;
+struct NeuralNetwork { …, activation: Activation }
+mean.iter().map(|&amp;x| (self.activation)(x)).collect()</pre>
+            <span class="ref">main.rs: <b>294–297</b> · лог: «sigmoid-NN / relu-NN predict»</span>
+          </div>
+        </details>
+
+        <details class="kind">
+          <summary><span class="num">5</span>Blanket-реализации и ?Sized</summary>
+          <div class="body">
+            <p>Любая ссылка &amp;T тоже Train; одна функция describe работает и с конкретным типом, и с trait-объектом. Вызов внутри — только через UFCS, иначе бесконечная рекурсия.</p>
+            <pre class="snippet">impl&lt;T: Train + ?Sized&gt; Train for &amp;T {
+    fn train(&amp;self, data: &amp;Self::Input) -&gt; Self::Output { T::train(*self, data) }
+}
+fn describe&lt;M&gt;(model: &amp;M) where M: Model + ?Sized</pre>
+            <span class="ref">main.rs: <b>631–655</b> · лог: «describe&lt;M: Model + ?Sized&gt;»</span>
+          </div>
+        </details>
+
+        <details class="kind">
+          <summary><span class="num">6</span>Const generics и GATs</summary>
+          <div class="body">
+            <p>Размеры слоя проверяются на этапе компиляции; GAT абстрагирует заимствованное представление контейнера.</p>
+            <pre class="snippet">struct Layer&lt;const IN: usize, const OUT: usize&gt; { weights: [[f64; OUT]; IN] }
+trait Batch {
+    type View&lt;'a&gt; where Self: 'a;
+    fn batch(&amp;self) -&gt; Self::View&lt;'_&gt;;
+}</pre>
+            <span class="ref">main.rs: <b>657–711</b> · лог: «Layer&lt;3,2&gt;.predict([1,2,3])»</span>
+          </div>
+        </details>
+
+        <details class="kind">
+          <summary><span class="num">7</span>Рефлексия: Any + downcasting</summary>
+          <div class="body">
+            <p>Трейт-объект умеет отдать свой конкретный тип: у NN читаем learning_rate после downcast, у дерева он возвращает None.</p>
+            <pre class="snippet">fn as_any(&amp;self) -&gt; &amp;dyn Any { self }
+if let Some(nn) = boxed.as_any().downcast_ref::&lt;NeuralNetwork&gt;() { … }</pre>
+            <span class="ref">main.rs: <b>50</b> · лог: «downcast к NeuralNetwork удался»</span>
+          </div>
+        </details>
+
+        <details class="kind">
+          <summary><span class="num">8</span>Потокобезопасность: Send/Sync, Arc&lt;Mutex&lt;dyn…&gt;&gt;</summary>
+          <div class="body">
+            <p>Один dyn Model в Arc&lt;Mutex&lt;…&gt;&gt; обучается из разных потоков; Send-требования фиксируются на этапе компиляции.</p>
+            <pre class="snippet">let shared: Arc&lt;Mutex&lt;Box&lt;dyn Model + Send&gt;&gt;&gt; =
+    Arc::new(Mutex::new(Box::new(DecisionTree::new(2, 2))));
+std::thread::spawn(move || { shared.lock().unwrap().fit(&amp;data, &amp;labels); })</pre>
+            <span class="ref">main.rs: <b>713–716</b> · лог: «[поток 0] fit через Arc&lt;Mutex&lt;…&gt;&gt;»</span>
+          </div>
+        </details>
+
+        <details class="kind">
+          <summary><span class="num">9</span>Typestate, sealed traits, HRTB</summary>
+          <div class="body">
+            <p>PhantomData запрещает predict у необученной модели компиляторно; sealed закрывает иерархию оптимизаторов; HRTB — полиморфизм по временам жизни.</p>
+            <pre class="snippet">struct TypedModel&lt;S&gt; { inner: DecisionTree, _state: PhantomData&lt;S&gt; }
+// predict существует только у TypedModel&lt;Trained&gt;
+trait SealedOptimizer: sealed::Sealed { … }
+F: for&lt;'a&gt; Fn(&amp;'a [f64]) -&gt; f64</pre>
+            <span class="ref">main.rs: <b>718–789</b> · лог: «typestate predict после fit»</span>
+          </div>
+        </details>
+
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Статическая страница · логика и логи перенесены 1-в-1 из rust-ml-demo/src/main.rs · считается локально, без сети ·
+  значения сверены с прогоном rustc 1.100.1 (run2.log)
+</footer>
+
+<script>
+'use strict';
+
+// ============================== СОСТОЯНИЕ ==============================
+const DEFAULT_DATASET = { data: [[1.0,2.0,3.0],[4.0,5.0,6.0],[7.0,8.0,9.0]], labels: [0.0,1.0,0.0] };
+let ds = { data: DEFAULT_DATASET.data.map(r => r.slice()), labels: DEFAULT_DATASET.labels.slice() };
+
+const $ = id => document.getElementById(id);
+const logEl = $('log');
+
+// ============================== ФОРМАТИРОВАНИЕ (как Rust) ==============================
+// Debug для f64 в Rust печатает 2.0 для целых; Display — 2
+function fmtF(x) { return Number.isInteger(x) ? x.toFixed(1) : String(x); }
+function fmtVec(a) { return '[' + a.map(fmtF).join(', ') + ']'; }
+function fmtPlain(x) { return String(x); }
+function parseVec(text) {
+  return String(text).split(/[,\s]+/).filter(s => s.length > 0).map(Number).filter(v => !isNaN(v));
+}
+
+// ============================== ЯДРО БЭКЕНДА (порт main.rs) ==============================
+// Train для DecisionTree / NeuralNetwork / RandomForest: среднее по каждому признаку
+function meanPerFeature(data) {
+  if (data.length === 0 || data[0].length === 0) return [];
+  const out = [];
+  for (let f = 0; f < data[0].length; f++) {
+    let sum = 0;
+    for (const row of data) sum += row[f];
+    out.push(sum / data.length);
+  }
+  return out;
+}
+// Predict: среднее по каждому образцу
+function meanPerRow(data) {
+  return data.map(row => row.reduce((s, v) => s + v, 0) / row.length);
+}
+
+// Активации (Box<dyn Fn(f64) -> f64 + Send>)
+const ACTIVATIONS = {
+  sigmoid: { name: 'sigmoid', f: x => 1 / (1 + Math.exp(-x)) },
+  relu:    { name: 'relu',    f: x => (x > 0 ? x : 0) },
+};
+
+// Оптимизаторы (Box<dyn OptimizerTrait>); RMSprop/AdaGrad в бэкенде -> ветка `_`
+const OPTIMIZERS = {
+  GradientDescent: { name: 'Gradient Descent', step: (p, g, lr) => p - lr * g },
+  Adam:            { name: 'Adam',            step: (p, g, lr) => p - (lr * g) / (1e-8 + Math.abs(g)) },
+  RMSprop:         { name: 'Gradient Descent' },
+  AdaGrad:         { name: 'Gradient Descent' },
+};
+function optimizerName(type) { return OPTIMIZERS[type].name; }
+
+// optimize(): паника при коротких gradients — как index out of bounds в Rust
+function optimizeVecs(params, grads, lr, type) {
+  if (grads.length < params.length) {
+    throw new Error('index out of bounds: the len is ' + grads.length + ' but the index is ' + grads.length);
+  }
+  const step = OPTIMIZERS[type].step || OPTIMIZERS.GradientDescent.step;
+  return params.map((p, i) => step(p, grads[i], lr));
+}
+
+const MODEL_NAMES = { DecisionTree: 'Decision Tree', NeuralNetwork: 'Neural Network', RandomForest: 'Random Forest' };
+
+// ============================== КОНФИГ МОДЕЛИ ==============================
+function getModelCfg() {
+  const type = $('modelType').value;
+  return {
+    type,
+    name: MODEL_NAMES[type],
+    maxDepth: Math.trunc(Number($('maxDepth').value)) || 0,
+    minSplit: Math.trunc(Number($('minSplit').value)) || 1,
+    nn: {
+      input: Math.trunc(Number($('nnInput').value)) || 1,
+      hidden: Math.trunc(Number($('nnHidden').value)) || 1,
+      output: Math.trunc(Number($('nnOutput').value)) || 1,
+      lr: Number($('nnLr').value) || 0.01,
+      optimizer: $('nnOptimizer').value,
+      activation: $('nnActivation').value,
+    },
+  };
+}
+
+// ============================== ЛОГ ==============================
+function log(line) {
+  logEl.textContent += line + '\n';
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function section(title) { log(''); log('=== ' + title + ' ==='); }
+
+function setCard(prefix, title, value) {
+  $(prefix + 'Title').textContent = title;
+  $(prefix + 'Value').textContent = value;
+}
+
+// ============================== ДЕЙСТВИЯ МОДЕЛИ ==============================
+function modelFitLines(cfg, data, labels) {
+  if (cfg.type === 'DecisionTree') {
+    log('Training DecisionTree with max_depth=' + cfg.maxDepth + ', min_samples_split=' + cfg.minSplit);
+    log('Training on ' + data.length + ' samples with ' + data[0].length + ' features');
+  } else if (cfg.type === 'NeuralNetwork') {
+    log('Training Neural Network with ' + cfg.nn.input + ' input features, ' + cfg.nn.hidden +
+        ' hidden neurons, and ' + cfg.nn.output + ' output neurons');
+    log('Using ' + optimizerName(cfg.nn.optimizer) + ' optimizer with learning rate ' + fmtPlain(cfg.nn.lr));
+    log('Training on ' + data.length + ' samples');
+    // В бэкенде fit прогоняет оптимизатор на params[0.0; 10] и gradients[0.1; 10]
+    optimizeVecs(Array(10).fill(0), Array(10).fill(0.1), cfg.nn.lr, cfg.nn.optimizer);
+  } else {
+    // RandomForest: инхерентного fit нет — вызывается метод по умолчанию из трейта Model
+    log('[Random Forest] fit по умолчанию из трейта Model: ' + data.length +
+        ' образцов, ' + labels.length + ' меток (переиспользуемая логика)');
+  }
+}
+
+function predictByType(cfg, data) {
+  const means = meanPerRow(data);
+  return cfg.type === 'NeuralNetwork' ? means.map(ACTIVATIONS[cfg.nn.activation].f) : means;
+}
+
+function actionFit() {
+  const cfg = getModelCfg();
+  modelFitLines(cfg, ds.data, ds.labels);
+}
+function actionTrain() {
+  const cfg = getModelCfg();
+  const out = meanPerFeature(ds.data);
+  log(cfg.name + ' Trained Output: ' + fmtVec(out));
+  setCard('cardTrain', cfg.name + ' · Train::train', fmtVec(out));
+}
+function actionPredict() {
+  const cfg = getModelCfg();
+  const out = predictByType(cfg, ds.data);
+  const act = cfg.type === 'NeuralNetwork' ? ' [' + ACTIVATIONS[cfg.nn.activation].name + ']' : '';
+  log(cfg.name + ' Predictions' + act + ': ' + fmtVec(out));
+  setCard('cardPredict', cfg.name + ' · Predict::predict' + act, fmtVec(out));
+}
+function actionFactory() {
+  const cfg = getModelCfg();
+  modelFitLines(cfg, ds.data, ds.labels);
+  log('Trained model: ' + cfg.name);
+}
+
+// ============================== ОПТИМИЗАТОРЫ / NDARRAY ==============================
+function actionOptimizers() {
+  const params0 = parseVec($('optParams').value);
+  const grads = parseVec($('optGrads').value);
+  const lr = Number($('optLr').value) || 0;
+  for (const t of ['GradientDescent', 'Adam']) {
+    log('Optimizer: ' + OPTIMIZERS[t].name);
+    try {
+      const out = optimizeVecs(params0.slice(), grads, lr, t);
+      log('Updated parameters: ' + fmtVec(out));
+      setCard('cardOpt', OPTIMIZERS[t].name + ' · optimize (lr=' + fmtPlain(lr) + ')', fmtVec(out));
+    } catch (e) {
+      log("thread 'main' panicked: " + e.message);
+      break;
+    }
+  }
+}
+function actionMatrix() {
+  const rowIdx = Math.max(0, Math.min(Math.trunc(Number($('matrixRow').value)) || 0, ds.data.length - 1));
+  const sum = ds.data[rowIdx].reduce((s, v) => s + v, 0);
+  log('Direct ndarray Result: ' + fmtPlain(sum) + '  (Array1<f32>::sum() по строке ' + rowIdx + ')');
+}
+
+// ============================== ПОЛНАЯ РЕПЛИКАЦИЯ main() ==============================
+function actionRunMain() {
+  clearLog();
+  const cfg = getModelCfg();
+  const nn = cfg.nn;
+  const tree = { maxDepth: 3, minSplit: 2 };       // DecisionTree::new(3, 2) из main()
+  const labelsN = ds.labels.length;
+
+  // --- оригинальный поток main() ---
+  log('Training DecisionTree with max_depth=' + tree.maxDepth + ', min_samples_split=' + tree.minSplit);
+  log('Training on ' + ds.data.length + ' samples with ' + ds.data[0].length + ' features');
+  log('Model trained with ' + labelsN + ' labels');
+  log('Decision Tree Predictions: ' + fmtVec(meanPerRow(ds.data)));
+  log('Decision Tree Trained Output: ' + fmtVec(meanPerFeature(ds.data)));
+
+  const nnCfg = { type: 'NeuralNetwork', name: 'Neural Network', nn };
+  modelFitLines(nnCfg, ds.data, ds.labels);
+  log('Neural Network Predictions: ' + fmtVec(meanPerRow(ds.data).map(ACTIVATIONS[nn.activation].f)));
+  log('Direct ndarray Result: ' + fmtPlain(ds.data[0].reduce((s, v) => s + v, 0)));
+
+  // --- Deref-полиморфизм (обёртки) ---
+  log('Model trained with ' + labelsN + ' labels through Deref');
+  log('Model trained with ' + labelsN + ' labels through Deref');
+  log('Wrapped Decision Tree Predictions: ' + fmtVec(meanPerRow(ds.data)));
+
+  // --- coercion-полиморфизм ---
+  log('Training Decision Tree model with ' + ds.data.length + ' samples and ' + labelsN + ' labels');
+  log('Training Neural Network model with ' + ds.data.length + ' samples and ' + labelsN + ' labels');
+  log('Training Decision Tree model with ' + ds.data.length + ' samples and ' + labelsN + ' labels');
+  log('Training DecisionTree with max_depth=' + tree.maxDepth + ', min_samples_split=' + tree.minSplit);
+  log('Training on ' + ds.data.length + ' samples with ' + ds.data[0].length + ' features');
+  log('Training Neural Network model with ' + ds.data.length + ' samples and ' + labelsN + ' labels');
+  modelFitLines(nnCfg, ds.data, ds.labels);
+
+  log('Model name: Decision Tree');
+  log('Model name: Neural Network');
+
+  // --- цикл оптимизаторов (фиксированные значения main()) ---
+  const fixedParams = [1.0, 2.0, 3.0], fixedGrads = [0.1, 0.2, 0.3], fixedLr = 0.01;
+  for (const t of ['GradientDescent', 'Adam']) {
+    log('Optimizer: ' + OPTIMIZERS[t].name);
+    log('Updated parameters: ' + fmtVec(optimizeVecs(fixedParams, fixedGrads, fixedLr, t)));
+  }
+
+  // --- фабрика (create_model) ---
+  log('Training DecisionTree with max_depth=5, min_samples_split=2');
+  log('Training on ' + ds.data.length + ' samples with ' + ds.data[0].length + ' features');
+  log('Trained model: Decision Tree');
+  modelFitLines(nnCfg, ds.data, ds.labels);
+  log('Trained model: Neural Network');
+  log('[Random Forest] fit по умолчанию из трейта Model: ' + ds.data.length +
+      ' образцов, ' + labelsN + ' меток (переиспользуемая логика)');
+  log('Trained model: Random Forest');
+
+  // === 1. Иерархия трейтов ===
+  section('1. Иерархия трейтов: Model: Train + Predict');
+  log('dyn Model вызвал унаследованный train()');
+  log('upcast &dyn Model -> &dyn Train: ' + fmtVec(meanPerFeature(ds.data)));
+  log('upcast &dyn Model -> &dyn Predict: ' + fmtVec(meanPerRow(ds.data)));
+  log('[Random Forest] fit по умолчанию из трейта Model: ' + ds.data.length +
+      ' образцов, ' + labelsN + ' меток (переиспользуемая логика)');
+
+  // === 2. Ad-hoc ===
+  section('2. Ad-hoc: Index, Display/Debug/Default, generic-числа');
+  log('dataset_wrapper[0] = ' + fmtVec(ds.data[0]));
+  log('Display tree: DecisionTree(max_depth=' + tree.maxDepth + ', min_samples_split=' + tree.minSplit + ')');
+  log('Display nn:   NeuralNetwork(in=' + nn.input + ', hidden=' + nn.hidden + ', out=' + nn.output +
+      ', lr=' + fmtPlain(nn.lr) + ', optimizer=' + optimizerName(nn.optimizer) + ')');
+  log('Display rf:   RandomForest(trees=4, max_depth=3, min_samples_split=2)');
+  log('Debug nn:     NeuralNetwork { input_size: ' + nn.input + ', hidden_size: ' + nn.hidden +
+      ', output_size: ' + nn.output + ', learning_rate: ' + fmtPlain(nn.lr) +
+      ', optimizer: "' + optimizerName(nn.optimizer) + '" }');
+  log('Default:      DecisionTree(max_depth=5, min_samples_split=2)');
+  const row0Mean = ds.data[0].reduce((s, v) => s + v, 0) / ds.data[0].length;
+  log('scalar_mean f64: ' + fmtPlain(row0Mean));
+  log('scalar_mean f32: ' + fmtPlain(2));
+
+  // === 3. impl Trait ===
+  section('3. impl Trait: APIT и RPIT');
+  log('APIT train: ' + fmtVec(meanPerFeature(ds.data)));
+  log('RPIT make_adam: ' + fmtVec(optimizeVecs([1.0, 2.0, 3.0], [0.5, 0.5, 0.5], 0.01, 'Adam')));
+
+  // === 4. Замыкания ===
+  section('4. Замыкания: Box<dyn Fn> в роли функций активации');
+  log('sigmoid(2.0) = ' + String(ACTIVATIONS.sigmoid.f(2.0)));
+  log('sigmoid-NN predict: ' + fmtVec(meanPerRow(ds.data).map(ACTIVATIONS.sigmoid.f)));
+  log('relu-NN predict:    ' + fmtVec(meanPerRow(ds.data).map(ACTIVATIONS.relu.f)));
+
+  // === 5. Blanket impls и ?Sized ===
+  section('5. Blanket impls и ?Sized');
+  log('train_via_ref(&tree): ' + fmtVec(meanPerFeature(ds.data)));
+  log('describe<M: Model + ?Sized> — работаю с Decision Tree');
+  log('describe<M: Model + ?Sized> — работаю с Decision Tree');
+
+  // === 6. Const generics и GATs ===
+  section('6. Const generics и GATs');
+  log('Layer<3,2>.predict([1,2,3]) = [3.0, 3.0]');
+  log('GAT batch(): срез из ' + ds.data.length + ' строк через blanket impl для DatasetWrapper');
+
+  // === 7. Any + downcasting ===
+  section('7. Any + downcasting');
+  log('downcast к NeuralNetwork удался: learning_rate = ' + fmtPlain(nn.lr));
+  log('downcast дерева к NeuralNetwork возможен? false');
+
+  // === 8. Send/Sync ===
+  section('8. Send/Sync: Arc<Mutex<Box<dyn Model + Send>>>');
+  for (const i of [1, 0]) {
+    log('[поток ' + i + '] fit через Arc<Mutex<Box<dyn Model + Send>>>');
+    log('Training DecisionTree with max_depth=2, min_samples_split=2');
+    log('Training on ' + ds.data.length + ' samples with ' + ds.data[0].length + ' features');
+  }
+  log('Оба потока завершились: один dyn Model обучался из разных потоков');
+
+  // === 9. Typestate / sealed / HRTB ===
+  section('9. Typestate / sealed traits / HRTB');
+  log('Training DecisionTree with max_depth=3, min_samples_split=2');
+  log('Training on ' + ds.data.length + ' samples with ' + ds.data[0].length + ' features');
+  log('typestate predict после fit: ' + fmtVec(meanPerRow(ds.data)));
+  log('sealed: Gradient Descent (sealed-иерархия)');
+  log('sealed: Adam (sealed-иерархия)');
+  log('HRTB row_stats (средние по строкам): ' + fmtVec(meanPerRow(ds.data)));
+  log('HRTB row_stats (максимумы по строкам): ' +
+      fmtVec(ds.data.map(row => row.reduce((m, v) => Math.max(m, v), -Infinity))));
+}
+
+function clearLog() { logEl.textContent = ''; }
+
+// ============================== РЕДАКТОР ДАТАСЕТА ==============================
+function renderDataset() {
+  const tbl = $('datasetTable');
+  let html = '<thead><tr><th>строка</th>';
+  for (let c = 0; c < ds.data[0].length; c++) html += '<th>признак ' + c + '</th>';
+  html += '<th>метка</th></tr></thead><tbody>';
+  for (let r = 0; r < ds.data.length; r++) {
+    html += '<tr><td>' + r + '</td>';
+    for (let c = 0; c < ds.data[r].length; c++) {
+      html += '<td><input type="number" step="any" value="' + ds.data[r][c] +
+              '" data-r="' + r + '" data-c="' + c + '" aria-label="строка ' + r + ', признак ' + c + '"></td>';
+    }
+    html += '<td class="lbl"><input type="number" step="any" value="' + ds.labels[r] +
+            '" data-r="' + r + '" data-label="1" aria-label="метка строки ' + r + '"></td></tr>';
+  }
+  html += '</tbody>';
+  tbl.innerHTML = html;
+}
+
+$('datasetTable').addEventListener('input', e => {
+  const t = e.target;
+  const r = Number(t.dataset.r);
+  if (t.dataset.c !== undefined) {
+    const v = Number(t.value);
+    if (!isNaN(v)) ds.data[r][Number(t.dataset.c)] = v;
+  } else if (t.dataset.label) {
+    const v = Number(t.value);
+    if (!isNaN(v)) ds.labels[r] = v;
+  }
+});
+
+$('btnAddRow').addEventListener('click', () => {
+  ds.data.push(Array(ds.data[0].length).fill(0));
+  ds.labels.push(0);
+  renderDataset();
+});
+$('btnDelRow').addEventListener('click', () => {
+  if (ds.data.length > 1) { ds.data.pop(); ds.labels.pop(); renderDataset(); }
+});
+$('btnAddCol').addEventListener('click', () => {
+  ds.data.forEach(row => row.push(0));
+  renderDataset();
+});
+$('btnDelCol').addEventListener('click', () => {
+  if (ds.data[0].length > 1) { ds.data.forEach(row => row.pop()); renderDataset(); }
+});
+$('btnReset').addEventListener('click', () => {
+  ds = { data: DEFAULT_DATASET.data.map(r => r.slice()), labels: DEFAULT_DATASET.labels.slice() };
+  renderDataset();
+  clearLog();
+  log('Датасет сброшен к датасету бэкенда ([[1,2,3],[4,5,6],[7,8,9]], метки [0,1,0])');
+});
+
+// ============================== КНОПКИ ==============================
+$('btnFit').addEventListener('click', actionFit);
+$('btnTrain').addEventListener('click', actionTrain);
+$('btnPredict').addEventListener('click', actionPredict);
+$('btnFactory').addEventListener('click', actionFactory);
+$('btnOpt').addEventListener('click', actionOptimizers);
+$('btnMatrix').addEventListener('click', actionMatrix);
+$('btnMain').addEventListener('click', actionRunMain);
+$('btnClear').addEventListener('click', clearLog);
+
+$('modelType').addEventListener('change', () => {
+  $('nnBlock').hidden = $('modelType').value !== 'NeuralNetwork';
+});
+
+// ============================== СТАРТ ==============================
+renderDataset();
+log('Фронтенд готов. Логика перенесена из rust-ml-demo/src/main.rs (rustc 1.100.1).');
+log('Нажмите «Запустить main() целиком» для полной репликации прогона бэкенда');
+log('или используйте отдельные действия fit / Train::train / Predict::predict.');
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+[package]
+name = "rust-ml-server"
+version = "1.0.0"
+edition = "2021"
+build = "build.rs"
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ndarray = "0.16"
+
+[profile.release]
+opt-level = 2
